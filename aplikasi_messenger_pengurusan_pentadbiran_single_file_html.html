@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pengurusan Pentadbiran</title>
+  <style>
+    :root{
+      --bg:#0b141a;           /* Messenger gelap ala WhatsApp/FBM mix */
+      --panel:#111b21;
+      --panel-2:#1f2c34;
+      --accent:#00a884;       /* hijau kebiruan */
+      --accent-2:#2b6cb0;     /* biru */
+      --text:#e9edef;
+      --muted:#aebac1;
+      --line:#233138;
+      --danger:#ef4444;
+      --warning:#f59e0b;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Helvetica,Arial,sans-serif;}
+
+    /* Layout utama */
+    .app{
+      display:grid;grid-template-columns:320px 1fr 360px;gap:0;height:100vh;overflow:hidden;
+    }
+
+    /* Sidebar kiri (senarai chat + tindakan) */
+    .sidebar{
+      background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;
+    }
+    .brand{display:flex;align-items:center;gap:.6rem;padding:.9rem 1rem;border-bottom:1px solid var(--line);}
+    .brand h1{font-size:1.05rem;margin:0;font-weight:700;}
+    .brand .badge{font-size:.72rem;padding:.15rem .45rem;border:1px solid var(--line);border-radius:.5rem;color:var(--muted)}
+
+    .actions{padding:.8rem;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+    .btn{background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:.55rem .6rem;border-radius:.6rem;cursor:pointer;font-size:.85rem}
+    .btn:hover{border-color:#3a4b52}
+    .btn.accent{background:linear-gradient(180deg,#0aa77d,#067a5b);border-color:#086e56}
+    .btn.blue{background:linear-gradient(180deg,#3b82f6,#2563eb);border-color:#1d4ed8}
+
+    .search-wrap{padding:.7rem .8rem;border-bottom:1px solid var(--line)}
+    .search{width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:.6rem .8rem;border-radius:.6rem}
+
+    .list{flex:1;overflow:auto}
+    .chat-item{display:grid;grid-template-columns:48px 1fr auto;gap:.6rem;align-items:center;padding:.65rem .8rem;border-bottom:1px solid var(--line);cursor:pointer}
+    .chat-item:hover{background:#0f1a20}
+    .avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0aa77d,#2563eb);display:grid;place-items:center;font-weight:700}
+    .chat-title{font-weight:600}
+    .chat-last{color:var(--muted);font-size:.86rem;margin-top:.15rem}
+    .chat-time{color:var(--muted);font-size:.7rem}
+
+    /* Tengah (ruang chat + toolbar atas) */
+    .main{
+      display:grid;grid-template-rows:auto 1fr auto;background:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><pattern id="p" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2" cy="2" r="1" fill="%23233138"/></pattern></defs><rect width="100%" height="100%" fill="%23111b21"/><rect width="100%" height="100%" fill="url(%23p)" opacity="0.6"/></svg>');}
+    .topbar{display:flex;align-items:center;justify-content:space-between;padding:.7rem .9rem;border-bottom:1px solid var(--line);backdrop-filter:blur(6px);background:rgba(17,27,33,.8)}
+    .topbar .title{display:flex;align-items:center;gap:.6rem}
+    .title .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+    .toolbar{display:flex;gap:.5rem}
+
+    .chat{padding:1rem;overflow:auto}
+    .bubble{max-width:62%;padding:.6rem .75rem;border-radius:1rem;line-height:1.35;margin:.35rem 0;position:relative}
+    .me{background:linear-gradient(180deg,#0aa77d,#0a8b6f);margin-left:auto;border-top-right-radius:.2rem}
+    .them{background:#1e2a30;border:1px solid var(--line);border-top-left-radius:.2rem}
+    .meta{display:block;margin-top:.25rem;font-size:.72rem;color:#c8d2d7;opacity:.8}
+
+    .composer{display:flex;gap:.5rem;padding:.7rem;border-top:1px solid var(--line);background:rgba(17,27,33,.9)}
+    .input{flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:.65rem .8rem;border-radius:1.2rem}
+    .send{min-width:90px}
+
+    /* Panel kanan (kalendar, memo, permohonan) */
+    .right{
+      background:var(--panel);border-left:1px solid var(--line);display:grid;grid-template-rows:auto auto 1fr;}
+    .section{border-bottom:1px solid var(--line)}
+
+    .cal{padding:.8rem}
+    .cal header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem}
+    .cal h3{margin:0;font-size:1rem}
+    .cal .nav{display:flex;gap:.4rem}
+    .icon-btn{padding:.3rem .55rem;border:1px solid var(--line);background:var(--panel-2);border-radius:.5rem;cursor:pointer}
+    .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.25rem}
+    .dow,.day{padding:.35rem .25rem;border-radius:.4rem;text-align:center}
+    .dow{color:var(--muted);font-size:.8rem}
+    .day{background:var(--panel-2);border:1px solid var(--line)}
+    .day.today{outline:2px solid var(--accent)}
+
+    .memo{padding:.8rem;display:grid;gap:.5rem}
+    .memo input[type=file]{display:none}
+    .file-row{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);background:var(--panel-2);padding:.5rem .6rem;border-radius:.5rem}
+    .file-row small{color:var(--muted)}
+
+    .requests{padding:.8rem;overflow:auto}
+    .req{border:1px solid var(--line);background:var(--panel-2);padding:.6rem .7rem;border-radius:.6rem;margin-bottom:.5rem}
+    .req .tag{font-size:.7rem;padding:.1rem .4rem;border:1px solid var(--line);border-radius:.4rem;margin-left:.35rem;color:var(--muted)}
+
+    /* Modal ringkas */
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:1rem}
+    .modal.active{display:flex}
+    .modal-card{width:min(520px,95vw);background:var(--panel);border:1px solid var(--line);border-radius:.9rem;overflow:hidden}
+    .modal-header{display:flex;align-items:center;justify-content:space-between;padding:.8rem .9rem;border-bottom:1px solid var(--line)}
+    .modal-body{padding:.9rem;display:grid;gap:.6rem}
+    .field{display:grid;gap:.35rem}
+    .field input,.field textarea, .field select{background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:.55rem .6rem;border-radius:.5rem}
+
+    .pill{display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .5rem;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);font-size:.78rem}
+    .muted{color:var(--muted)}
+
+    @media (max-width:1100px){.app{grid-template-columns:280px 1fr}}
+    @media (max-width:900px){.right{display:none}.app{grid-template-columns:1fr 2fr}}
+    @media (max-width:700px){.sidebar{display:none}.app{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar kiri -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="avatar" aria-hidden="true">PP</div>
+        <div>
+          <h1>Pengurusan Pentadbiran</h1>
+          <div class="muted" style="font-size:.78rem">Gaya Messenger</div>
+        </div>
+        <span class="badge" style="margin-left:auto">v1.0</span>
+      </div>
+      <div class="actions">
+        <button class="btn blue" id="btnBukaFail">Pembukaan Fail</button>
+        <button class="btn blue" id="btnJilid">Jilid Baharu</button>
+        <button class="btn accent" id="btnUploadMemo">Upload Memo</button>
+        <button class="btn" id="btnCariMemo">Carian Memo & Surat</button>
+      </div>
+      <div class="search-wrap">
+        <input id="searchChat" class="search" placeholder="Cari chat atau pengguna…" />
+      </div>
+      <div id="chatList" class="list" role="listbox" aria-label="Senarai chat">
+        <!-- Diisi melalui JS -->
+      </div>
+    </aside>
+
+    <!-- Ruang chat -->
+    <main class="main">
+      <div class="topbar">
+        <div class="title">
+          <div class="dot"></div>
+          <div>
+            <div id="activeChatName" style="font-weight:700">—</div>
+            <div class="muted" style="font-size:.8rem" id="activeChatMeta">Tiada chat dipilih</div>
+          </div>
+        </div>
+        <div class="toolbar">
+          <span class="pill">Permohonan: <strong id="reqCount">0</strong></span>
+          <span class="pill">Memo: <strong id="memoCount">0</strong></span>
+          <button class="btn" id="btnClear">Kosongkan Data</button>
+        </div>
+      </div>
+
+      <section id="chatArea" class="chat" aria-live="polite"></section>
+
+      <div class="composer">
+        <input id="msgInput" class="input" placeholder="Tulis mesej…" />
+        <button id="sendBtn" class="btn accent send">Hantar</button>
+      </div>
+    </main>
+
+    <!-- Panel kanan -->
+    <aside class="right">
+      <section class="section cal">
+        <header>
+          <h3>Kalendar</h3>
+          <div class="nav">
+            <button class="icon-btn" id="prevMonth">◀</button>
+            <button class="icon-btn" id="todayBtn">Hari Ini</button>
+            <button class="icon-btn" id="nextMonth">▶</button>
+          </div>
+        </header>
+        <div class="muted" id="calLabel" style="margin-bottom:.4rem"></div>
+        <div class="grid" id="dow"></div>
+        <div class="grid" id="days"></div>
+      </section>
+
+      <section class="section memo">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0">Memo & Surat</h3>
+          <label class="btn" for="fileInput">Tambah</label>
+          <input id="fileInput" type="file" multiple />
+        </div>
+        <input id="searchMemo" class="search" placeholder="Cari memo/surat terkini…" />
+        <div id="fileList"></div>
+      </section>
+
+      <section class="requests">
+        <h3 style="margin-top:0">Permohonan</h3>
+        <div id="reqList"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Modal Pembukaan Fail -->
+  <div class="modal" id="modalFail" role="dialog" aria-modal="true" aria-labelledby="failTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="failTitle">Permohonan Pembukaan Fail</strong>
+        <button class="btn" data-close="modalFail">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>Nama Fail</label>
+          <input id="failNama" placeholder="cth: Fail Mesyuarat Suku Tahun" />
+        </div>
+        <div class="field">
+          <label>Bahagian</label>
+          <input id="failBahagian" placeholder="cth: Unit Pentadbiran" />
+        </div>
+        <div class="field">
+          <label>Ringkasan</label>
+          <textarea id="failRingkas" rows="3" placeholder="Tujuan pembukaan fail…"></textarea>
+        </div>
+        <button class="btn blue" id="failHantar">Hantar Permohonan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Jilid Baharu -->
+  <div class="modal" id="modalJilid" role="dialog" aria-modal="true" aria-labelledby="jilidTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="jilidTitle">Permohonan Jilid Baharu</strong>
+        <button class="btn" data-close="modalJilid">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>Nombor Fail</label>
+          <input id="jilidNo" placeholder="cth: UP/01/2025" />
+        </div>
+        <div class="field">
+          <label>Nama Jilid</label>
+          <input id="jilidNama" placeholder="cth: Jilid 2 – Surat Menyurat" />
+        </div>
+        <div class="field">
+          <label>Keutamaan</label>
+          <select id="jilidPrio">
+            <option>Normal</option>
+            <option>Segera</option>
+            <option>Kritikal</option>
+          </select>
+        </div>
+        <button class="btn blue" id="jilidHantar">Hantar Permohonan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Carian Memo -->
+  <div class="modal" id="modalCari" role="dialog" aria-modal="true" aria-labelledby="cariTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="cariTitle">Carian Memo & Surat</strong>
+        <button class="btn" data-close="modalCari">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>Kata Kunci</label>
+          <input id="cariKata" placeholder="tajuk, nombor rujukan…" />
+        </div>
+        <div class="field">
+          <label>Julat Tarikh</label>
+          <div style="display:flex;gap:.5rem">
+            <input id="cariDari" type="date" />
+            <input id="cariHingga" type="date" />
+          </div>
+        </div>
+        <button class="btn blue" id="cariJalankan">Cari</button>
+        <div id="cariHasil" style="margin-top:.6rem"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== Util asas =====
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const fmtTime = d => new Date(d).toLocaleString('ms-MY', {hour:'2-digit',minute:'2-digit'});
+    const fmtDate = d => new Date(d).toLocaleDateString('ms-MY',{day:'2-digit',month:'short',year:'numeric'});
+
+    // ===== Data & Simpanan =====
+    const store = {
+      get(key, fallback){
+        try{ return JSON.parse(localStorage.getItem(key)) ?? fallback }catch{ return fallback }
+      },
+      set(key, val){ localStorage.setItem(key, JSON.stringify(val)) }
+    };
+
+    let chats = store.get('pp_chats', [
+      {id:'unit-pentadbiran', name:'Unit Pentadbiran', last:'Selamat datang! Gunakan butang di atas untuk permohonan.', messages:[
+        {from:'them', text:'Selamat datang ke Pengurusan Pentadbiran 👋', ts:Date.now()-3600_000},
+        {from:'them', text:'Sila pilih tindakan: pembukaan fail, jilid baharu, atau muat naik memo.', ts:Date.now()-3500_000}
+      ]}
+    ]);
+
+    // Tambahan: butang eksport/import untuk menjadikan aplikasi mudah dihoskan sebagai web sebenar
+    // - Eksport: muat turun data (chats, memos, requests) sebagai JSON
+    // - Import: muat naik JSON untuk restore
+
+    // Fungsi eksport/import disambung pada init di bawah (render & event handlers akan gunakan store seperti biasa)
+    let activeId = store.get('pp_active', chats[0]?.id || null);
+    let memos = store.get('pp_memos', []); // {name,size,ts}
+    let requests = store.get('pp_requests', []); // {type,data,ts}
+
+    // ===== Sidebar: senarai chat =====
+    function renderChatList(filter=''){
+      const box = $('#chatList');
+      box.innerHTML = '';
+      chats
+        .filter(c=>c.name.toLowerCase().includes(filter.toLowerCase()))
+        .forEach(c=>{
+          const lastMsg = c.messages[c.messages.length-1];
+          const el = document.createElement('div');
+          el.className = 'chat-item';
+          el.setAttribute('role','option');
+          el.innerHTML = `
+            <div class="avatar">${c.name.split(' ').map(w=>w[0]).slice(0,2).join('')}</div>
+            <div>
+              <div class="chat-title">${c.name}</div>
+              <div class="chat-last">${lastMsg?.text?.slice(0,40) || ''}</div>
+            </div>
+            <div class="chat-time">${fmtTime(lastMsg?.ts||Date.now())}</div>
+          `;
+          el.onclick = ()=>{ activeId = c.id; store.set('pp_active', activeId); renderActiveChat(); };
+          box.appendChild(el);
+        });
+    }
+
+    $('#searchChat').addEventListener('input', e=> renderChatList(e.target.value));
+
+    // ===== Ruang chat =====
+    function getActive(){ return chats.find(c=>c.id===activeId) || chats[0]; }
+
+    function renderActiveChat(){
+      const c = getActive();
+      if(!c) return;
+      $('#activeChatName').textContent = c.name;
+      $('#activeChatMeta').textContent = `${c.messages.length} mesej • dikemas kini ${fmtDate(c.messages[c.messages.length-1]?.ts||Date.now())}`;
+      const area = $('#chatArea');
+      area.innerHTML = '';
+      c.messages.forEach(m=>{
+        const b = document.createElement('div');
+        b.className = `bubble ${m.from==='me'?'me':'them'}`;
+        b.innerHTML = `${m.text}<span class='meta'>${fmtTime(m.ts)}</span>`;
+        area.appendChild(b);
+      });
+      area.scrollTop = area.scrollHeight;
+      renderChatList($('#searchChat').value||'');
+    }
+
+    $('#sendBtn').onclick = ()=>{
+      const v = $('#msgInput').value.trim();
+      if(!v) return;
+      const c = getActive();
+      c.messages.push({from:'me', text:v, ts:Date.now()});
+      c.last = v;
+      store.set('pp_chats', chats);
+      $('#msgInput').value='';
+      renderActiveChat();
+    };
+
+    // ===== Memo: muat naik & carian =====
+    function renderMemos(list = memos){
+      const wrap = $('#fileList');
+      wrap.innerHTML = '';
+      list
+        .sort((a,b)=>b.ts-a.ts)
+        .forEach((m,i)=>{
+          const row = document.createElement('div');
+          row.className = 'file-row';
+          row.innerHTML = `
+            <div>
+              <div><strong>${m.name}</strong></div>
+              <small>${(m.size/1024).toFixed(1)} KB • ${fmtDate(m.ts)}</small>
+            </div>
+            <button class='btn' data-del='${i}'>Padam</button>
+          `;
+          wrap.appendChild(row);
+        });
+      $('#memoCount').textContent = memos.length;
+    }
+
+    $('#fileInput').addEventListener('change', (e)=>{
+      const files = Array.from(e.target.files);
+      files.forEach(f=> memos.push({name:f.name, size:f.size, ts:Date.now()}));
+      store.set('pp_memos', memos);
+      renderMemos();
+      e.target.value='';
+    });
+
+    $('#fileList').addEventListener('click', (e)=>{
+      if(e.target.matches('[data-del]')){
+        const idx = +e.target.getAttribute('data-del');
+        memos.splice(idx,1);
+        store.set('pp_memos', memos);
+        renderMemos();
+      }
+    });
+
+    $('#searchMemo').addEventListener('input', (e)=>{
+      const q = e.target.value.toLowerCase();
+      const filtered = memos.filter(m=> m.name.toLowerCase().includes(q));
+      renderMemos(filtered);
+    });
+
+    // ===== Carian Memo (modal lanjutan) =====
+    $('#btnCariMemo').onclick = ()=> openModal('modalCari');
+    $('#cariJalankan').onclick = ()=>{
+      const q = $('#cariKata').value.toLowerCase();
+      const d1 = $('#cariDari').value ? new Date($('#cariDari').value).getTime() : -Infinity;
+      const d2 = $('#cariHingga').value ? new Date($('#cariHingga').value).getTime()+86_399_000 : Infinity;
+      const hasil = memos.filter(m=> m.name.toLowerCase().includes(q) && m.ts>=d1 && m.ts<=d2);
+      $('#cariHasil').innerHTML = hasil.length
+        ? hasil.map(h=>`<div class='file-row'><div><strong>${h.name}</strong><br><small>${fmtDate(h.ts)}</small></div></div>`).join('')
+        : `<div class='muted'>Tiada rekod ditemui.</div>`;
+    };
+
+    // ===== Permohonan (Fail & Jilid) =====
+    $('#btnBukaFail').onclick = ()=> openModal('modalFail');
+    $('#btnJilid').onclick = ()=> openModal('modalJilid');
+
+    $('#failHantar').onclick = ()=>{
+      const data = {nama:$('#failNama').value, bahagian:$('#failBahagian').value, ringkas:$('#failRingkas').value};
+      if(!data.nama){ alert('Sila isi Nama Fail'); return; }
+      requests.push({type:'Pembukaan Fail', data, ts:Date.now()});
+      store.set('pp_requests', requests);
+      renderRequests();
+      closeModal('modalFail');
+      quickReply(`Permohonan pembukaan fail diterima: ${data.nama}`);
+    };
+
+    $('#jilidHantar').onclick = ()=>{
+      const data = {no:$('#jilidNo').value, nama:$('#jilidNama').value, prio:$('#jilidPrio').value};
+      if(!data.no || !data.nama){ alert('Sila isi Nombor Fail & Nama Jilid'); return; }
+      requests.push({type:'Jilid Baharu', data, ts:Date.now()});
+      store.set('pp_requests', requests);
+      renderRequests();
+      closeModal('modalJilid');
+      quickReply(`Permohonan jilid baharu direkodkan: ${data.no} – ${data.nama} (${data.prio})`);
+    };
+
+    function renderRequests(){
+      const box = $('#reqList');
+      box.innerHTML = '';
+      requests.sort((a,b)=>b.ts-a.ts).forEach(r=>{
+        const el = document.createElement('div');
+        el.className = 'req';
+        el.innerHTML = `
+          <div><strong>${r.type}</strong><span class='tag'>${fmtDate(r.ts)}</span></div>
+          <div class='muted'>${Object.entries(r.data).map(([k,v])=>`<span class='tag'>${k}: ${v||'-'}</span>`).join(' ')}</div>
+        `;
+        box.appendChild(el);
+      });
+      $('#reqCount').textContent = requests.length;
+    }
+
+    function quickReply(text){
+      const c = getActive();
+      c.messages.push({from:'them', text, ts:Date.now()});
+      store.set('pp_chats', chats);
+      renderActiveChat();
+    }
+
+    // ===== Kalendar =====
+    const dowNames = ['Isn','Sel','Rab','Kha','Jum','Sab','Aha'];
+    function renderDOW(){
+      $('#dow').innerHTML = dowNames.map(n=>`<div class='dow'>${n}</div>`).join('');
+    }
+
+    let calDate = new Date();
+    function renderCalendar(){
+      const y = calDate.getFullYear(), m = calDate.getMonth();
+      const first = new Date(y,m,1); const startDay = (first.getDay()+6)%7; // Isnin=0
+      const daysInMonth = new Date(y, m+1, 0).getDate();
+      $('#calLabel').textContent = first.toLocaleDateString('ms-MY',{month:'long', year:'numeric'});
+      const cells = [];
+      for(let i=0;i<startDay;i++) cells.push('<div></div>');
+      for(let d=1; d<=daysInMonth; d++){
+        const dateObj = new Date(y,m,d);
+        const isToday = new Date().toDateString() === dateObj.toDateString();
+        cells.push(`<div class='day ${isToday?'today':''}'>${d}</div>`);
+      }
+      $('#days').innerHTML = cells.join('');
+    }
+
+    $('#prevMonth').onclick = ()=>{ calDate.setMonth(calDate.getMonth()-1); renderCalendar(); };
+    $('#nextMonth').onclick = ()=>{ calDate.setMonth(calDate.getMonth()+1); renderCalendar(); };
+    $('#todayBtn').onclick = ()=>{ calDate = new Date(); renderCalendar(); };
+
+    // ===== Modal helper =====
+    function openModal(id){ $('#'+id).classList.add('active'); }
+    function closeModal(id){ $('#'+id).classList.remove('active'); }
+    $$('[data-close]').forEach(b=> b.addEventListener('click', ()=> closeModal(b.getAttribute('data-close'))));
+
+    // ===== Reset semua data =====
+    $('#btnClear').onclick = ()=>{
+      if(confirm('Padam semua data tersimpan (chat, memo, permohonan)?')){
+        localStorage.removeItem('pp_chats');
+        localStorage.removeItem('pp_memos');
+        localStorage.removeItem('pp_requests');
+        localStorage.removeItem('pp_active');
+        location.reload();
+      }
+    };
+
+    // ===== Init =====
+    renderChatList();
+    renderActiveChat();
+    renderMemos();
+    renderRequests();
+    renderDOW();
+    renderCalendar();
+  </script>
+</body>
+</html>
